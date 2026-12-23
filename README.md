@@ -120,5 +120,5 @@ shellcheck docker_etc_hosts test_docker_etc_hosts
 
 ## Development
 
-Run `make check` with Docker to check shell scripts and Markdown.
+Run `make check` with Docker to check shell scripts, Markdown and Prettier formatting.
 The native command `./test_docker_etc_hosts` runs the shell suite with a stubbed Docker command.

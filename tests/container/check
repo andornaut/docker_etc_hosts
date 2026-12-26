@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if [ "$#" -ne 0 ]; then
-    printf '%s\n' 'Stock checks do not accept arguments.' >&2
-    exit 2
-fi
 checkout=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 # shellcheck source=tests/container/stock
 source "${checkout}/tests/container/stock"
+action=${1:-check}
+case "${action}" in check|test|lint) ;; *) printf 'Unknown project check: %s\n' "${action}" >&2; exit 2 ;; esac
+if (( $# > 1 )); then printf '%s\n' 'Project checks do not accept extra arguments.' >&2; exit 2; fi
 : "${MARKDOWN_IMAGE:?The Makefile declares MARKDOWN_IMAGE}"
 : "${SHELLCHECK_IMAGE:?The Makefile declares SHELLCHECK_IMAGE}"
 stock_begin "${checkout}"
@@ -14,19 +13,21 @@ markdown_image=
 shellcheck_image=
 stock_image markdown_image "${MARKDOWN_IMAGE}"
 stock_image shellcheck_image "${SHELLCHECK_IMAGE}"
-stock_readonly "${shellcheck_image}" /bin/shellcheck -x -P SCRIPTDIR -- \
-    docker_etc_hosts test_docker_etc_hosts tests/container/check tests/container/stock
-STOCK_NETWORK=bridge stock_run "${markdown_image}" -- sh -ec '
-    mkdir -p /scratch/markdown
-    cp tests/container/package.json tests/container/package-lock.json /scratch/markdown/
-    npm ci --prefix /scratch/markdown --ignore-scripts --no-audit --no-fund --maxsockets=1
-    /scratch/markdown/node_modules/.bin/prettier --check .
-    /scratch/markdown/node_modules/.bin/markdownlint-cli2
-    bash -n docker_etc_hosts
-    bash -n test_docker_etc_hosts
-    bash -n tests/container/check
-    bash -n tests/container/stock
-    sh -n tests/container/check
-    ./test_docker_etc_hosts
-'
+if [[ ${action} != test ]]; then
+    stock_readonly "${shellcheck_image}" /bin/shellcheck -x -P SCRIPTDIR -- \
+        docker_etc_hosts test_docker_etc_hosts tests/container/check tests/container/stock
+    STOCK_NETWORK=bridge stock_run "${markdown_image}" -- sh -ec '
+        npm ci --prefix tests/container --ignore-scripts --no-audit --no-fund --maxsockets=1
+        npm --prefix tests/container run prettier
+        npm --prefix tests/container run markdownlint
+        bash -n docker_etc_hosts
+        bash -n test_docker_etc_hosts
+        bash -n tests/container/check
+        bash -n tests/container/stock
+        sh -n tests/container/check
+    '
+fi
+if [[ ${action} != lint ]]; then
+    stock_run "${markdown_image}" -- ./test_docker_etc_hosts
+fi
 stock_finish

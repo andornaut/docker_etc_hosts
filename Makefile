@@ -3,7 +3,7 @@ SHELLCHECK_IMAGE := koalaman/shellcheck:v0.12.0
 
 export MARKDOWN_IMAGE SHELLCHECK_IMAGE
 
-.PHONY: check
+.PHONY: check test lint
 
-check:
-	@./tests/container/check
+check test lint:
+	@./tests/container/check $@
